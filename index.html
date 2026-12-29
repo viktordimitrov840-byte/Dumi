@@ -19,16 +19,16 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;min-height:100vh}
 main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
 .tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:18px}
-.tabs button{flex:1;border:0;background:none;color:var(--muted);font:600 15px inherit;font-family:inherit;padding:11px;border-radius:9px;cursor:pointer}
+.tabs button{flex:1;border:0;background:none;color:var(--muted);font-weight:600;font-size:15px;font-family:inherit;padding:11px;border-radius:9px;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--yes);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--yes);outline-offset:2px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
 label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
 label:first-child{margin-top:0}
-input,textarea{width:100%;font:16px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+input,textarea,select{width:100%;font-size:16px;line-height:1.4;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 textarea{resize:vertical;min-height:64px}
 .row{display:flex;gap:8px;margin-top:14px}
-.btn{flex:1;border:1px solid var(--line);background:none;color:var(--ink);font:600 16px inherit;font-family:inherit;padding:13px;border-radius:10px;cursor:pointer}
+.btn{flex:1;border:1px solid var(--line);background:none;color:var(--ink);font-weight:600;font-size:16px;font-family:inherit;padding:13px;border-radius:10px;cursor:pointer}
 .btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .btn.yes{background:var(--yes);border-color:var(--yes);color:var(--surface)}
 .btn.no{border-color:var(--no);color:var(--no)}
@@ -38,7 +38,7 @@ h2{font-size:14px;font-weight:600;color:var(--muted);margin:24px 2px 8px}
 .item b{font-weight:800}
 .item .bg{margin-top:1px}
 .note{font-size:13px;color:var(--muted);white-space:pre-wrap;margin-top:4px}
-.mini{border:0;background:none;color:var(--muted);font:600 13px inherit;font-family:inherit;padding:6px 4px;cursor:pointer}
+.mini{border:0;background:none;color:var(--muted);font-weight:600;font-size:13px;font-family:inherit;padding:6px 4px;cursor:pointer}
 .mini.danger.sure{color:var(--no)}
 .empty{color:var(--muted);text-align:center;padding:28px 8px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;min-height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -49,6 +49,12 @@ h2{font-size:14px;font-weight:600;color:var(--muted);margin:24px 2px 8px}
 .center{text-align:center;padding:30px 12px}
 .center h1{font-size:24px;margin:0 0 8px}
 .center p{color:var(--muted);margin:0 0 20px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:18px -16px 0;padding:2px 16px 10px}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;font-size:13px;font-family:inherit;padding:8px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.chip span{font-weight:400;margin-left:6px;opacity:.6}
+.fold{margin:4px 0 4px}
+.fold .btn{padding:10px;font-size:14px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -61,6 +67,9 @@ h2{font-size:14px;font-weight:600;color:var(--muted);margin:24px 2px 8px}
 
 <section id="v-words">
   <div class="panel">
+    <label for="fsel">Папка</label>
+    <select id="fsel"></select>
+    <input id="fnew" placeholder="Име на новата папка" autocomplete="off" hidden style="margin-top:8px">
     <label for="en">Дума на английски</label>
     <input id="en" autocomplete="off" autocapitalize="none" spellcheck="false">
     <label for="bg">Превод</label>
@@ -72,6 +81,8 @@ h2{font-size:14px;font-weight:600;color:var(--muted);margin:24px 2px 8px}
       <button class="btn primary" id="save">Запази думата</button>
     </div>
   </div>
+  <div class="chips" id="chips"></div>
+  <div id="fold"></div>
   <h2 id="count"></h2>
   <div id="list"></div>
 </section>
@@ -81,10 +92,15 @@ h2{font-size:14px;font-weight:600;color:var(--muted);margin:24px 2px 8px}
 
 <script>
 (function(){
-var KEY='flashcards-words-v1';
-var words=[];
+var KEY='flashcards-words-v1',FKEY='flashcards-folders-v1';
+var words=[],folders=[],view='all';
 try{var raw=localStorage.getItem(KEY);if(raw)words=JSON.parse(raw)||[];}catch(e){words=[];}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(words));}catch(e){}}
+try{var fr=localStorage.getItem(FKEY);if(fr)folders=JSON.parse(fr)||[];}catch(e){folders=[];}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(words));localStorage.setItem(FKEY,JSON.stringify(folders));}catch(e){}}
+function fid(w){return w.folder||'';}
+function inView(w,v){return v==='all'||fid(w)===v;}
+function countIn(v){return words.filter(function(w){return inView(w,v);}).length;}
+function fname(id){for(var i=0;i<folders.length;i++)if(folders[i].id===id)return folders[i].name;return 'Без папка';}
 function $(id){return document.getElementById(id);}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
@@ -103,30 +119,85 @@ $('t-quiz').onclick=function(){show('quiz');};
 
 /* words */
 var editId=null,sureId=null,sureTimer=null;
-function clearForm(){editId=null;$('en').value='';$('bg').value='';$('note').value='';$('save').textContent='Запази думата';$('cancel').hidden=true;}
+function clearForm(){editId=null;$('en').value='';$('bg').value='';$('note').value='';$('fnew').value='';renderFolderSelect(view==='all'?'':view);$('save').textContent='Запази думата';$('cancel').hidden=true;}
 $('save').onclick=function(){
   var en=$('en').value.trim(),bg=$('bg').value.trim(),note=$('note').value.trim();
   if(!en||!bg){(en?$('bg'):$('en')).focus();return;}
-  if(editId){var w=byId(editId);if(w){w.en=en;w.bg=bg;w.note=note;}}
-  else words.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),en:en,bg:bg,note:note});
+  var f=$('fsel').value;
+  if(f==='__new'){
+    var nm=$('fnew').value.trim();
+    if(!nm){$('fnew').focus();return;}
+    var ex=folders.filter(function(x){return x.name.toLowerCase()===nm.toLowerCase();})[0];
+    if(!ex){ex={id:'f'+Date.now().toString(36),name:nm};folders.push(ex);}
+    f=ex.id;
+  }
+  if(editId){var w=byId(editId);if(w){w.en=en;w.bg=bg;w.note=note;w.folder=f;}}
+  else words.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),en:en,bg:bg,note:note,folder:f});
+  if(view!=='all')view=f;
   persist();clearForm();renderList();$('en').focus();
 };
 $('cancel').onclick=clearForm;
+$('fsel').onchange=function(){$('fnew').hidden=this.value!=='__new';if(!$('fnew').hidden)$('fnew').focus();};
 $('en').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('bg').focus();}});
 $('bg').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();$('save').click();}});
 
+var sureFold=false,foldTimer=null;
+function renderFolderSelect(sel){
+  var s=$('fsel');
+  if(sel===undefined)sel=s.options.length?s.value:(view==='all'?'':view);
+  s.textContent='';
+  var o=el('option',null,'Без папка');o.value='';s.appendChild(o);
+  folders.forEach(function(f){var o2=el('option',null,f.name);o2.value=f.id;s.appendChild(o2);});
+  var o3=el('option',null,'+ Нова папка…');o3.value='__new';s.appendChild(o3);
+  s.value=sel;if(s.value!==sel)s.value='';
+  $('fnew').hidden=s.value!=='__new';
+}
 function renderList(){
+  if(view&&view!=='all'&&!folders.some(function(f){return f.id===view;}))view='all';
+  renderFolderSelect();
+  var chips=$('chips');chips.textContent='';chips.hidden=!folders.length;
+  function chip(v,label){
+    var b=el('button','chip',label);b.setAttribute('aria-pressed',String(view===v));
+    b.appendChild(el('span',null,String(countIn(v))));
+    b.onclick=function(){view=v;sureFold=false;if(!editId)renderFolderSelect(v==='all'?'':v);renderList();};
+    chips.appendChild(b);
+  }
+  chip('all','Всички');chip('','Без папка');
+  folders.forEach(function(f){chip(f.id,f.name);});
+  var fold=$('fold');fold.textContent='';
+  var cur=folders.filter(function(f){return f.id===view;})[0];
+  if(cur){
+    var box=el('div','fold panel');
+    var inp=el('input');inp.value=cur.name;box.appendChild(inp);
+    var r=el('div','row');
+    var rn=el('button','btn','Преименувай');
+    rn.onclick=function(){var nm=inp.value.trim();if(!nm)return;cur.name=nm;persist();renderList();};
+    var dl=el('button','btn no',sureFold?'Сигурен ли си?':'Изтрий папката');
+    dl.onclick=function(){
+      if(sureFold){
+        words.forEach(function(w){if(w.folder===cur.id)w.folder='';});
+        folders=folders.filter(function(f){return f.id!==cur.id;});
+        view='';sureFold=false;persist();renderList();return;
+      }
+      sureFold=true;clearTimeout(foldTimer);foldTimer=setTimeout(function(){sureFold=false;renderList();},3000);renderList();
+    };
+    r.appendChild(rn);r.appendChild(dl);box.appendChild(r);
+    box.appendChild(el('div','note','Ако изтриеш папката, думите остават в „Без папка“.'));
+    fold.appendChild(box);
+  }
+  var shown=words.filter(function(w){return inView(w,view);});
   var list=$('list');list.textContent='';
-  $('count').textContent=words.length?'Запазени думи: '+words.length:'';
-  if(!words.length){list.appendChild(el('div','empty','Още няма думи. Добави първата горе.'));return;}
-  words.forEach(function(w){
+  $('count').textContent=shown.length?'Думи: '+shown.length:'';
+  if(!shown.length){list.appendChild(el('div','empty',words.length?'В тази папка още няма думи.':'Още няма думи. Добави първата горе.'));return;}
+  shown.forEach(function(w){
     var item=el('div','item'),txt=el('div','txt');
     txt.appendChild(el('b',null,w.en));
     txt.appendChild(el('div','bg',w.bg));
     if(w.note)txt.appendChild(el('div','note',w.note));
+    if(view==='all'&&fid(w))txt.appendChild(el('div','note','Папка: '+fname(fid(w))));
     var side=el('div');
     var ed=el('button','mini','Промени');
-    ed.onclick=function(){editId=w.id;$('en').value=w.en;$('bg').value=w.bg;$('note').value=w.note||'';$('save').textContent='Запази промените';$('cancel').hidden=false;window.scrollTo({top:0,behavior:'smooth'});$('en').focus();};
+    ed.onclick=function(){editId=w.id;$('en').value=w.en;$('bg').value=w.bg;$('note').value=w.note||'';renderFolderSelect(fid(w));$('save').textContent='Запази промените';$('cancel').hidden=false;window.scrollTo({top:0,behavior:'smooth'});$('en').focus();};
     var del=el('button','mini danger',sureId===w.id?'Сигурен ли си?':'Изтрий');
     if(sureId===w.id)del.classList.add('sure');
     del.onclick=function(){
@@ -139,7 +210,7 @@ function renderList(){
 }
 
 /* quiz */
-var q=null;
+var q=null,qview='all';
 function nextWord(){
   while(q.queue.length&&!byId(q.queue[0]))q.queue.shift();
   return q.queue.length?byId(q.queue[0]):null;
@@ -154,9 +225,17 @@ function renderQuiz(){
       c.appendChild(el('p',null,'Добави поне една дума в раздел „Думи“.'));
     }else{
       c.appendChild(el('h1',null,'Изпитване'));
-      c.appendChild(el('p',null,'Думите са '+words.length+'. Ще се разбъркат. С „Знам“ думата излиза от рунда, а с „Не знам“ се връща, докато не цъкнеш „Знам“.'));
+      c.appendChild(el('p',null,'С „Знам“ думата излиза от рунда, а с „Не знам“ се връща, докато не цъкнеш „Знам“.'));
+      var qs=el('select');qs.style.cssText='display:block;max-width:320px;margin:0 auto 16px';
+      var opts=[['all','Всички думи ('+words.length+')']];
+      if(folders.length&&countIn(''))opts.push(['','Без папка ('+countIn('')+')']);
+      folders.forEach(function(f){var n=countIn(f.id);if(n)opts.push([f.id,f.name+' ('+n+')']);});
+      if(!opts.some(function(o){return o[0]===qview;}))qview='all';
+      opts.forEach(function(o){var op=el('option',null,o[1]);op.value=o[0];qs.appendChild(op);});
+      qs.value=qview;qs.onchange=function(){qview=qs.value;};
+      c.appendChild(qs);
       var b=el('button','btn primary','Започни');b.style.maxWidth='260px';
-      b.onclick=function(){startRound(words.map(function(w){return w.id;}),1);renderQuiz();};
+      b.onclick=function(){startRound(words.filter(function(w){return inView(w,qview);}).map(function(w){return w.id;}));renderQuiz();};
       c.appendChild(b);
     }
     v.appendChild(c);return;
