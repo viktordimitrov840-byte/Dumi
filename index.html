@@ -210,7 +210,7 @@ function renderList(){
 }
 
 /* quiz */
-var q=null,qview='all';
+var q=null,qview='all',qdir='en';
 function nextWord(){
   while(q.queue.length&&!byId(q.queue[0]))q.queue.shift();
   return q.queue.length?byId(q.queue[0]):null;
@@ -226,6 +226,12 @@ function renderQuiz(){
     }else{
       c.appendChild(el('h1',null,'Изпитване'));
       c.appendChild(el('p',null,'С „Знам“ думата излиза от рунда, а с „Не знам“ се връща, докато не цъкнеш „Знам“.'));
+      var dr=el('div','tabs');dr.style.cssText='max-width:320px;margin:0 auto 14px';
+      [['en','ENG to BUL'],['bg','BUL to ENG']].forEach(function(d){
+        var bt=el('button',null,d[1]);bt.setAttribute('aria-selected',String(qdir===d[0]));
+        bt.onclick=function(){qdir=d[0];renderQuiz();};dr.appendChild(bt);
+      });
+      c.appendChild(dr);
       var qs=el('select');qs.style.cssText='display:block;max-width:320px;margin:0 auto 16px';
       var opts=[['all','Всички думи ('+words.length+')']];
       if(folders.length&&countIn(''))opts.push(['','Без папка ('+countIn('')+')']);
@@ -267,11 +273,12 @@ function renderQuiz(){
   p.appendChild(el('span',null,'Остават: '+q.queue.length));
   v.appendChild(p);
   var card=el('div','card');card.setAttribute('role','button');card.tabIndex=0;
+  var front=qdir==='en'?w.en:w.bg,back=qdir==='en'?w.bg:w.en;
   if(!q.flipped){
-    card.appendChild(el('div','big',w.en));
+    card.appendChild(el('div','big',front));
     card.appendChild(el('div','hint','Докосни, за да видиш превода'));
   }else{
-    card.appendChild(el('div','big',w.bg));
+    card.appendChild(el('div','big',back));
     if(w.note)card.appendChild(el('div','note',w.note));
   }
   function flip(){q.flipped=!q.flipped;renderQuiz();}
